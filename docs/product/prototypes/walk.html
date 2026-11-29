@@ -1,0 +1,634 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- Stand-in for the Amp view kit the mockups were first published with, so this page opens on its own. -->
+<style>
+:root{--background:#fff;--foreground:#171717;--muted-foreground:#737373;--border:#e5e5e5;--muted:#f1f1f1;--link:#2563eb;--radius:8px;--font-sans:system-ui,sans-serif}
+html.dark{--background:#141414;--foreground:#ededed;--muted-foreground:#a0a0a0;--border:#2e2e2e;--muted:#242424}
+body{margin:0;padding:16px;background:var(--background);color:var(--foreground);font:13px/20px var(--font-sans)}
+.ui-header{margin-bottom:16px}.ui-title{font-weight:500;margin:0;text-wrap:balance}.ui-sub{font-size:12px;color:var(--muted-foreground);margin:2px 0 0}
+.ui-stack{display:grid;gap:var(--gap,12px)}.ui-row{display:flex;align-items:center;gap:8px}.ui-muted{color:var(--muted-foreground)}.ui-caption{font-size:11px;color:var(--muted-foreground)}
+.ui-seg{display:inline-flex;background:var(--muted);border-radius:8px;padding:2px}.ui-seg button{font:inherit;border:0;background:none;color:var(--muted-foreground);padding:3px 10px;border-radius:6px;cursor:pointer;white-space:nowrap}
+.ui-seg button[aria-selected=true]{background:var(--background);color:var(--foreground);box-shadow:0 0 0 1px var(--border)}
+.ui-btn{font:inherit;border:0;background:var(--muted);color:var(--foreground);padding:3px 10px;border-radius:6px;cursor:pointer}
+</style>
+<script>
+addEventListener('click',e=>{const b=e.target.closest('.ui-seg button');if(!b)return;const s=b.parentElement;s.querySelectorAll('button').forEach(x=>x.setAttribute('aria-selected',x===b));s.dispatchEvent(new CustomEvent('change',{detail:{value:b.dataset.value},bubbles:true}))},true)
+</script>
+<body><div class="ui-header">
+	<p class="ui-title">Walk: talking is the main input, and the editor shows one stop at a time</p>
+	<p class="ui-sub">Direction 2 of 3 for Detto. One tap on the dock starts a dictation from any screen, and the app files it under the idea it matches. Editing is a pass: one flagged sentence, one decision, next. Costs the overview: you never see all the notes against the whole draft at once.</p>
+</div>
+<div class="ui-stack" style="--gap: 8px; margin-bottom: 12px">
+	<div class="ui-row" style="justify-content: space-between; flex-wrap: wrap">
+		<div style="overflow-x: auto; max-width: 100%">
+			<div class="ui-seg" id="scr" aria-label="Screen">
+				<button data-value="ideas">Ideas</button>
+				<button data-value="idea">Idea</button>
+				<button data-value="write">Write</button>
+				<button data-value="edit" aria-selected="true">Edit</button>
+				<button data-value="tune">Tune</button>
+				<button data-value="publish">Publish</button>
+			</div>
+		</div>
+		<div class="ui-row">
+			<div class="ui-seg" id="dev" aria-label="Width">
+				<button data-value="desk" aria-selected="true">Desktop</button>
+				<button data-value="phone">Phone</button>
+			</div>
+			<button class="ui-btn sm" id="reset">Reset</button>
+		</div>
+	</div>
+	<p class="ui-muted" id="hint" style="text-wrap: pretty; margin: 0"></p>
+</div>
+<div id="fit"><div id="stage" tabindex="-1"></div></div>
+<p class="ui-caption" style="margin: 8px 0 0; text-wrap: pretty">Example content, not real dictation: the idea comes from the Toyota question on now.md, post titles and the ai-assisted footer from blog-v2, and just gate from the templates repo. Rounded type shows on Apple devices and falls back to the system sans elsewhere.</p>
+<style>
+#fit { overflow: hidden; padding: 1px; }
+#stage { transform-origin: 0 0; position: relative; overflow: hidden; border-radius: 10px; box-shadow: 0 0 0 1px var(--border); outline: 0; }
+#stage.phone { border-radius: 28px; }
+#stage * { box-sizing: border-box; }
+:where(#stage) button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: inherit; }
+#stage .ic { flex: none; vertical-align: -3px; }
+#stage :focus-visible { outline: 2px solid var(--fx, currentColor); outline-offset: 2px; }
+#stage [contenteditable]:focus-visible, #stage textarea:focus-visible { outline: 0; }
+@media (prefers-reduced-motion: reduce) { #stage * { animation: none !important; transition: none !important; } }
+#stage { --bg:#16142a; --pan:#201d3a; --hi:#2b2752; --line:rgb(255 255 255 / .09); --tx:#efeafb; --t2:#aba4cd; --t3:#7f78a2; --ap:#ffb07a; --mint:#86e0bf; --sky:#7cc4ff; --lav:#c9b8ff; --fx:#ffb07a;
+	--rd:ui-rounded,"SF Pro Rounded","Hiragino Maru Gothic ProN",system-ui,-apple-system,"Segoe UI",sans-serif;
+	background:var(--bg); color:var(--tx); font:15px/1.5 var(--rd); }
+.B { height:100%; display:flex; flex-direction:column; }
+.scroll { flex:1; min-height:0; overflow:auto; padding:34px 40px 130px; }
+.wrap { max-width:900px; margin:0 auto; }
+.narrow { max-width:620px; }
+:where(#stage) h1 { font:700 34px/1.12 var(--rd); margin:0 0 8px; letter-spacing:-.02em; text-wrap:balance; }
+.sub { color:var(--t2); margin:0 0 24px; font-size:16px; }
+.lab { color:var(--t3); font-size:13px; font-weight:600; margin:0 0 8px; display:flex; align-items:center; gap:8px; }
+.dock { position:absolute; left:50%; bottom:18px; transform:translateX(-50%); display:flex; align-items:center; gap:4px; background:var(--pan); border-radius:40px; padding:8px 12px; box-shadow:0 0 0 1px var(--line), 0 18px 40px -14px #000; z-index:4; }
+.dock .d { display:grid; justify-items:center; gap:1px; width:72px; padding:6px 0; border-radius:20px; color:var(--t3); font-size:11px; font-weight:600; }
+.dock .d.on { color:var(--tx); background:var(--hi); }
+.mic { width:66px; height:66px; border-radius:50%; background:var(--ap); color:#2a1606 !important; display:grid; place-items:center; margin:-22px 8px; box-shadow:0 0 0 6px var(--bg), 0 10px 26px -6px rgb(255 176 122 / .55); }
+.card { background:var(--pan); border-radius:22px; padding:20px 22px; }
+.card.ap { box-shadow:inset 0 0 0 1.5px rgb(255 176 122 / .55); }
+.big { font:600 21px/1.4 var(--rd); margin:0; text-wrap:pretty; }
+.btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; padding:12px 20px; border-radius:26px; background:var(--ap); color:#2a1606 !important; font-weight:700; }
+.btn.gh { background:var(--hi); color:var(--tx) !important; }
+.btn.mint { background:var(--mint); color:#06281c !important; }
+.btn.sky { background:var(--sky); color:#04233d !important; }
+.btn.sm { padding:7px 14px; font-size:13px; }
+.acts { display:flex; gap:10px; flex-wrap:wrap; margin-top:16px; }
+.g2 { display:grid; grid-template-columns:minmax(0,1.25fr) minmax(0,1fr); gap:22px; align-items:start; }
+.stack { display:grid; gap:14px; }
+.back { color:var(--t2); display:inline-flex; align-items:center; gap:2px; margin:0 0 12px -4px; font-weight:600; }
+.row { display:flex; align-items:center; gap:14px; width:100%; padding:14px 6px; border-top:1px solid var(--line); }
+.row b { display:block; font-weight:600; font-size:17px; line-height:1.3; }
+.row span { color:var(--t3); font-size:13px; }
+.row .gr { flex:1; min-width:0; }
+.mt { display:flex; gap:4px; flex:none; }
+.mt i { width:8px; height:22px; border-radius:4px; background:var(--hi); }
+.mt i.f { background:var(--mint); }
+.li { margin:0; padding:8px 0 8px 22px; position:relative; border-top:1px solid var(--line); }
+.li:first-of-type { border:0; }
+.li::before { content:""; position:absolute; left:4px; top:17px; width:7px; height:7px; border-radius:50%; background:var(--t3); }
+.li.done { color:var(--t3); text-decoration:line-through; }
+.li.done::before { background:var(--mint); }
+.tg { font:700 11px var(--rd); color:var(--ap); margin-left:8px; white-space:nowrap; display:inline-block; text-decoration:none; }
+.new { animation:nw 2.4s ease-out; border-radius:8px; }
+@keyframes nw { 0%,40% { background:rgb(255 176 122 / .22); } 100% { background:transparent; } }
+.q { margin:0; padding:9px 0; font-weight:600; font-size:17px; line-height:1.4; border-top:1px solid var(--line); }
+.q:first-of-type { border:0; }
+.q::before { content:"“"; color:var(--mint); margin-right:2px; } .q::after { content:"”"; color:var(--mint); }
+.q small { font-weight:400; color:var(--t3); font-size:12px; margin-left:8px; white-space:nowrap; }
+:where(#stage) code { font:.88em ui-monospace,Menlo,monospace; background:var(--hi); padding:1px 5px; border-radius:5px; }
+.trail { position:relative; padding-left:26px; }
+.trail::before { content:""; position:absolute; left:7px; top:8px; bottom:8px; width:2px; background:var(--hi); border-radius:1px; }
+.st { display:block; width:100%; position:relative; padding:0 0 18px; }
+.st::before { content:""; position:absolute; left:-25px; top:4px; width:14px; height:14px; border-radius:50%; background:var(--bg); box-shadow:inset 0 0 0 3px var(--t3); }
+.st.v::before { box-shadow:inset 0 0 0 3px var(--mint); }
+.st b { font-weight:700; } .st span { color:var(--t3); font-size:13px; margin-left:8px; }
+.st p { margin:4px 0 0; color:var(--t2); display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+.st.open p { display:block; color:var(--tx); }
+.lk { color:var(--t3); font-size:13px; display:flex; gap:6px; align-items:center; margin:0 0 16px; }
+.toast { background:var(--mint); color:#06281c; border-radius:16px; padding:12px 14px; display:flex; gap:10px; font-weight:600; animation:in .2s ease-out; }
+.toast span { flex:1; }
+@keyframes in { from { opacity:0; transform:translateY(6px); } }
+.or { display:flex; gap:14px; width:100%; padding:14px 16px; border-radius:16px; background:var(--pan); margin-bottom:8px; align-items:center; }
+.or .cb { width:24px; height:24px; border-radius:50%; box-shadow:inset 0 0 0 2px var(--t3); flex:none; display:grid; place-items:center; color:#06281c; }
+.or.on .cb { background:var(--mint); box-shadow:none; }
+.or:not(.on) { opacity:.55; }
+.or span { flex:1; font-weight:600; font-size:16px; line-height:1.35; }
+.or small { color:var(--t3); font-size:12px; white-space:nowrap; }
+/* recording takeover */
+.recf { position:absolute; inset:0; z-index:9; background:rgb(14 12 30 / .82); display:grid; place-items:center; animation:in .2s ease-out; }
+.recc { width:520px; max-width:100%; background:var(--pan); border-radius:30px; padding:30px 30px 26px; text-align:center; box-shadow:0 0 0 1px var(--line); }
+.phone .recf { background:var(--bg); } .phone .recc { background:none; box-shadow:none; height:100%; display:flex; flex-direction:column; padding:56px 26px 34px; }
+.recc .tm { font:700 60px/1 var(--rd); font-variant-numeric:tabular-nums; letter-spacing:-.03em; margin:6px 0 18px; }
+.wave { display:flex; gap:4px; height:46px; align-items:center; justify-content:center; margin-bottom:20px; }
+.wave i { width:5px; border-radius:3px; background:var(--ap); height:30%; animation:wv 1s ease-in-out infinite; }
+.wave i:nth-child(3n) { animation-duration:.7s; } .wave i:nth-child(4n+1) { animation-duration:1.3s; animation-delay:-.4s; } .wave i:nth-child(5n+2) { animation-delay:-.7s; }
+.wave.off i { animation:none; background:var(--hi); }
+@keyframes wv { 50% { height:100%; } }
+.recc p { font:600 20px/1.45 var(--rd); min-height:118px; margin:0 0 18px; text-align:left; text-wrap:pretty; }
+.phone .recc p { flex:1; font-size:23px; }
+.stopb { width:88px; height:88px; border-radius:50%; background:var(--ap); color:#2a1606 !important; display:inline-grid; place-items:center; box-shadow:0 0 0 8px rgb(255 176 122 / .18); }
+.recc small { display:block; color:var(--t2); margin-top:16px; font-size:13px; }
+/* write */
+.top { position:absolute; inset:0 0 auto 0; height:56px; display:flex; align-items:center; gap:12px; padding:0 18px; z-index:3; color:var(--t3); font-size:13px; }
+.top .sp { flex:1; }
+.tgl { display:inline-flex; background:var(--pan); border-radius:20px; padding:3px; }
+.tgl button { padding:5px 14px; border-radius:17px; color:var(--t2); font-weight:600; }
+.tgl .on { background:var(--hi); color:var(--tx); }
+.s-write .top { opacity:.5; } .s-write .top:hover, .s-write .top:focus-within { opacity:1; }
+.room { padding:86px 40px 120px; }
+.room h1 { font-size:30px; margin-bottom:26px; color:var(--t2); }
+.room p, .room h2 { font:400 21px/1.6 system-ui,-apple-system,sans-serif; margin:0 0 1em; opacity:.36; outline:0; transition:opacity .2s; text-wrap:pretty; caret-color:var(--ap); }
+.room h2 { font-weight:700; }
+.room p:focus, .room:not(:focus-within) p.cur { opacity:1; }
+.foot { position:absolute; left:50%; bottom:14px; transform:translateX(-50%); color:var(--t3); font-size:13px; pointer-events:none; background:var(--pan); padding:5px 14px; border-radius:16px; white-space:nowrap; }
+/* pass */
+.pass { display:grid; grid-template-columns:270px minmax(0,1fr); height:100%; padding-top:56px; }
+.phone .pass { grid-template-columns:minmax(0,1fr); }
+.qu { border-right:1px solid var(--line); padding:14px 12px; overflow:auto; }
+.qi { display:flex; gap:10px; width:100%; padding:10px 10px; border-radius:14px; align-items:flex-start; color:var(--t2); font-size:14px; line-height:1.35; }
+.qi.on { background:var(--pan); color:var(--tx); }
+.qi.dn { opacity:.45; text-decoration:line-through; }
+.kd { width:10px; height:10px; border-radius:50%; flex:none; margin-top:5px; background:var(--ap); }
+.k-ask .kd, .kd.k-ask { background:var(--lav); } .k-said .kd, .kd.k-said { background:var(--mint); } .k-keep .kd, .kd.k-keep { background:var(--t3); }
+.qi b { display:block; font-size:12px; color:var(--t3); font-weight:600; }
+.stop { overflow:auto; padding:22px 44px 40px; }
+.phone .stop { padding:8px 22px 30px; }
+.stop .in { max-width:600px; margin:0 auto; }
+.prog { display:flex; gap:6px; align-items:center; color:var(--t3); font-size:13px; font-weight:600; margin-bottom:22px; }
+.prog i { width:26px; height:5px; border-radius:3px; background:var(--hi); }
+.prog i.d { background:var(--mint); } .prog i.c { background:var(--ap); }
+.ctx { font:400 22px/1.55 system-ui,-apple-system,sans-serif; color:var(--t3); margin:0 0 22px; text-wrap:pretty; }
+.phone .ctx { font-size:19px; }
+:where(#stage) mark.an { background:none; color:inherit; cursor:pointer; }
+.ctx mark.an sup { display:none; }
+.ctx mark.an.on { color:var(--tx); background:linear-gradient(to top, rgb(255 176 122 / .32) 38%, transparent 38%); }
+.ctx mark.an.on.k-ask { background:linear-gradient(to top, rgb(201 184 255 / .32) 38%, transparent 38%); }
+.ctx mark.an.on.k-said, .ctx mark.an.on.k-keep { background:linear-gradient(to top, rgb(134 224 191 / .28) 38%, transparent 38%); }
+.ctx del { opacity:.6; }
+:where(#stage) ins.ai { text-decoration:none; color:var(--sky); background:repeating-linear-gradient(135deg, rgb(124 196 255 / .14) 0 6px, transparent 6px 12px); border-bottom:2px dashed var(--sky); padding:1px 2px; }
+:where(#stage) ins.ai b { font:800 10px var(--rd); background:var(--sky); color:#04233d; border-radius:4px; padding:1px 5px; margin-left:6px; vertical-align:3px; }
+.said { color:var(--tx); background:rgb(134 224 191 / .2); border-radius:4px; box-shadow:0 0 0 3px rgb(134 224 191 / .2); }
+.ed { background:var(--pan); border-radius:22px; padding:20px 22px; }
+.just-nav .ed, .just-nav .qu { animation:in .25s ease-out; }
+.ed .kl { display:flex; gap:8px; align-items:center; font-weight:700; font-size:13px; color:var(--ap); margin-bottom:6px; }
+.ed.k-ask .kl { color:var(--lav); } .ed.k-said .kl { color:var(--mint); } .ed.k-keep .kl { color:var(--t2); }
+.ed p { margin:0; font-size:17px; line-height:1.45; font-weight:600; }
+.ed blockquote { margin:10px 0 0; font-weight:700; font-size:19px; line-height:1.4; color:var(--mint); }
+.aib { margin-top:14px; padding:12px 14px; border-radius:14px; border:2px dashed var(--sky); color:var(--sky); background:repeating-linear-gradient(135deg, rgb(124 196 255 / .1) 0 6px, transparent 6px 12px); font-weight:600; }
+.aib u { display:block; text-decoration:none; font-size:12px; font-weight:800; margin-bottom:4px; }
+.phone .acts.fill .btn { flex:1 1 100%; }
+.pn { display:flex; gap:8px; align-items:center; margin-top:18px; color:var(--t3); font-size:13px; }
+.pn button { width:48px; height:44px; border-radius:16px; background:var(--pan); display:grid; place-items:center; color:var(--tx); }
+.pn span { margin-left:6px; }
+/* tune + publish */
+.g22 { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; }
+.phone .g22, .phone .g2 { grid-template-columns:minmax(0,1fr); }
+.chips { display:flex; gap:8px; margin-bottom:14px; flex-wrap:wrap; }
+.chip { padding:8px 16px; border-radius:20px; background:var(--pan); color:var(--t2); font-weight:600; }
+.chip.on { background:var(--tx); color:var(--bg); }
+.ph { display:flex; align-items:center; gap:8px; font-weight:700; font-size:17px; margin-bottom:8px; }
+.ph span { flex:1; } .ph small { color:var(--t3); font-weight:600; font-size:13px; }
+.vb { width:34px; height:34px; border-radius:50%; background:var(--hi); display:grid; place-items:center; color:var(--ap); }
+.rl { display:flex; gap:12px; align-items:flex-start; padding:9px 0; border-top:1px solid var(--line); width:100%; font-size:15px; line-height:1.4; }
+.rl span { flex:1; } .rl.off span { color:var(--t3); text-decoration:line-through; }
+.sw { width:34px; height:20px; border-radius:10px; background:var(--hi); position:relative; flex:none; margin-top:1px; }
+.sw::after { content:""; position:absolute; top:3px; left:3px; width:14px; height:14px; border-radius:50%; background:var(--t2); transition:transform .15s ease-out; }
+.rl:not(.off) .sw { background:var(--mint); } .rl:not(.off) .sw::after { transform:translateX(14px); background:#06281c; }
+.rl .lkd { color:var(--t3); margin-top:2px; }
+.it { padding:9px 0; border-top:1px solid var(--line); }
+.it b { display:block; font-weight:600; line-height:1.3; } .it b.mono { font:600 14px ui-monospace,Menlo,monospace; color:var(--lav); }
+.it span { color:var(--t3); font-size:13px; }
+.src { background:#100e22; border-radius:16px; padding:16px 18px; font:12.5px/1.65 ui-monospace,Menlo,monospace; white-space:pre-wrap; overflow-wrap:anywhere; color:var(--t2); margin:0; }
+.src b { color:var(--tx); font-weight:400; } .src em { color:var(--ap); font-style:normal; }
+.path { font:12px ui-monospace,Menlo,monospace; color:var(--t3); margin:0 0 8px; overflow-wrap:anywhere; }
+.opt { display:flex; gap:12px; padding:12px 14px; border-radius:16px; width:100%; margin-bottom:8px; background:var(--pan); align-items:center; }
+.opt.on { box-shadow:inset 0 0 0 2px var(--ap); }
+.opt b { display:block; font-weight:700; } .opt span { color:var(--t2); font-size:13px; }
+.ck { display:flex; gap:8px; padding:4px 0; color:var(--t2); font-size:14px; align-items:flex-start; }
+.ck .ic { color:var(--mint); margin-top:3px; } .ck.warn .ic { color:var(--ap); }
+.ok { background:rgb(134 224 191 / .16); color:var(--mint); border-radius:16px; padding:14px; font-weight:700; animation:in .2s ease-out; }
+.th { position:relative; padding-left:48px; }
+.th::before { content:""; position:absolute; left:16px; top:20px; bottom:40px; width:2px; background:var(--hi); }
+.po { position:relative; background:var(--pan); border-radius:18px; padding:12px 16px 8px; margin-bottom:10px; }
+.po::before { content:"M"; position:absolute; left:-48px; top:4px; width:34px; height:34px; border-radius:50%; background:var(--hi); display:grid; place-items:center; font-weight:700; font-size:14px; }
+.po textarea { font:16px/1.45 var(--rd); color:var(--tx); background:none; border:0; resize:none; width:100%; padding:0; field-sizing:content; min-height:24px; display:block; }
+.po .ct { display:block; margin-top:4px; color:var(--t3); font-size:12px; text-align:right; font-variant-numeric:tabular-nums; }
+.ct.over { color:#ff8f8f; font-weight:700; }
+/* phone */
+.phone .scroll { padding:26px 20px 130px; }
+.phone h1 { font-size:28px; }
+.phone .dock { width:calc(100% - 28px); justify-content:space-between; padding:8px 8px; bottom:14px; }
+.phone .dock .d { width:62px; }
+.phone .room { padding:70px 22px 100px; } .phone .room p, .phone .room h2 { font-size:19px; }
+.pass { grid-template-rows:minmax(0,1fr); flex:1; min-height:0; }
+.qi span { flex:1; min-width:0; }
+.row .ic { color:var(--t3); }
+.chk { margin:12px 0 14px; }
+.phone .g2 > * { min-width:0; }
+.phone .recc { width:100%; }
+
+</style>
+<script>
+{
+// Example content shared by all three directions. Grounded in blog-v2 (post titles, frontmatter,
+// the ai-assisted footer), now.md (the Toyota question), and the templates repo (just gate).
+const IDEAS = [
+	{ t: 'What software can learn from Toyota', stage: 'Ready to outline', n: 3, last: 'Nov 24', c: 'Agents made writing code cheap. Knowing it is right is the scarce part.' },
+	{ t: 'The database is the application boundary', stage: 'Growing', n: 2, last: 'Nov 20', c: 'For personal tools, skip the layer that wraps the database.' },
+	{ t: 'Small tools I understand beat frameworks I don’t', stage: 'Growing', n: 5, last: 'Nov 9', c: 'Building it yourself is how you get to change it.' },
+	{ t: 'A practice band is a test harness', stage: 'Seed', n: 1, last: 'Nov 15', c: 'Lomme loops the band so the only variable is me.' },
+	{ t: 'What stroke order taught me about feedback', stage: 'Seed', n: 1, last: 'Oct 30', c: 'Habagou corrects one stroke at a time, not the whole character.' },
+]
+const SESS = [
+	{ d: 'Nov 12', k: 'voice', len: '4:12', where: 'Walking', t: 'Thinking about Toyota again. The thing people miss about the line is that inspection wasn’t a department at the end. It was built into every station. And I keep generating code faster than I can check it. Inspection at the end of the line is how you ship defects politely.' },
+	{ d: 'Nov 19', k: 'text', len: '52 words', where: 'Typed', t: 'Templates repo = standardized work? Every new project starts from the same python-web and frontend-react templates, same justfile, same gate. The template is the standardized work. The agent is the new hire.' },
+	{ d: 'Nov 24', k: 'voice', len: '6:40', where: 'Walking', t: 'I used to think the answer was better prompts. It’s not. Agents need a line that stops. I don’t review more code now. I review the gate. Open thing: on the real line anyone can pull the cord. Who pulls it for an agent?' },
+]
+const NEW = { d: 'Today', k: 'voice', len: '0:21', where: 'Walking', t: 'Okay, the cord thing. On the line anyone can stop it. For agents the gate is the cord. If just gate fails, nothing merges, and the fix goes into the template so it can’t happen twice. That’s the part I was missing.' }
+const SUM = {
+	claim: 'Agents made writing code cheap. Knowing the code is right is now the scarce part, and Toyota already solved that: build the checking into every station instead of inspecting at the end.',
+	ex: ['`just gate` runs in every repo before a push: format, lint, typecheck, unit tests.', 'The templates repo is standardized work. Every project starts from the same justfile and gate.', 'Habagou shipped through an agent loop where the gate said no, not me.'],
+	exNew: 'A failed gate becomes a template fix, so the same defect can’t ship twice.',
+	q: ['Who pulls the andon cord for an agent?', 'Does standard work kill exploration?', 'Is this just CI with Japanese vocabulary?'],
+	quotes: [
+		['Inspection at the end of the line is how you ship defects politely.', 'Nov 12'],
+		['The template is the standardized work. The agent is the new hire.', 'Nov 19'],
+		['I don’t review more code now. I review the gate.', 'Nov 24'],
+	],
+	quoteNew: ['For agents the gate is the cord.', 'Today'],
+	recap: 'On Nov 24 you dropped “better prompts” and landed on “agents need a line that stops”. You left one question open: who pulls the cord?',
+	recapNew: 'Today you answered the cord question: the gate is the cord, and a failed gate becomes a template fix. Two questions are still open.',
+}
+// Outline rows: [section, sentence, session]
+const OUT = [
+	['Open', 'Inspection at the end of the line is how you ship defects politely.', 'Nov 12'],
+	['Problem', 'I keep generating code faster than I can check it.', 'Nov 12'],
+	['Turn', 'I used to think the answer was better prompts. It’s not.', 'Nov 24'],
+	['Turn', 'Agents need a line that stops.', 'Nov 24'],
+	['Standard work', 'The template is the standardized work. The agent is the new hire.', 'Nov 19'],
+	['Standard work', 'Every new project starts from the same templates, same justfile, same gate.', 'Nov 19'],
+	['Close', 'I don’t review more code now. I review the gate.', 'Nov 24'],
+]
+const DRAFT = {
+	title: 'What Software Can Learn from Toyota',
+	slug: 'what-software-can-learn-from-toyota',
+	desc: 'Agents made code cheap. Toyota already knew what to do about that.',
+	p: [
+		['Inspection at the end of the line is how you ship defects politely. Toyota figured that out decades ago and moved the checking into every station.'],
+		['I keep generating code faster than I can check it. ', { n: 0, t: 'It’s worth noting that', rest: ' agents made the writing part cheap, which in some sense moves the hard part to checking.' }, ' Toyota ', { n: 1, t: 'cut defects by 90%' }, ' once the line could stop itself.'],
+		[{ n: 2, t: 'So I stopped trying to review everything.' }, ' Every repo I start comes from the same template, and every change has to pass ', { n: 3, t: 'the gate' }, ' before it merges.'],
+		{ h: 'Standard work' },
+		['The template is the standardized work. ', { n: 4, t: 'The agent is the new hire.' }],
+		['Which leaves the cord. On the line, anyone can pull it.'],
+	],
+}
+const AI_TEXT = 'Agents made writing cheap, so the hard part moved to checking.'
+const SAID = 'I don’t review more code now. I review the gate.'
+const NOTES = [
+	{ k: 'flag', l: 'Rule', t: 'Hedge. Your rules flag “it’s worth noting” and “in some sense”. The sentence stands without them.', act: 'rewrite' },
+	{ k: 'flag', l: 'Claim', t: 'A number with no source. Cite it, or say what you actually know.' },
+	{ k: 'said', l: 'Your words', t: 'You said this more plainly on Nov 24:', q: SAID, act: 'useline' },
+	{ k: 'ask', l: 'Question', t: 'Readers outside your repos don’t know what the gate is. Can you define it in one sentence here?' },
+	{ k: 'keep', l: 'Keep', t: 'Strongest line in the draft. Consider ending on it.' },
+]
+const RULES = [
+	'Never rewrite my sentences unless I ask.',
+	'Anything you write stays marked as AI text until I retype it.',
+	'Flag hedges: “it’s worth noting”, “arguably”, “in some sense”.',
+	'Flag any number without a source.',
+	'First person singular. Flag “we” unless there is a real we.',
+	'One em dash per paragraph at most.',
+	'Short posts lead with the claim. No hashtags.',
+]
+const SAMPLES = [
+	['Programming with OCD', 'blog-v2, 2017', 'Plain and personal. The voice I want for essays.'],
+	['Three Techniques from Building an AI Personal Tutor', 'blog-v2, 2026', 'How I explain a technical idea in three moves.'],
+	['Getting Started Contributing to Popular Open-Source Projects', 'blog-v2, 2017', 'Advice without lecturing.'],
+]
+const SKILLS = [
+	['blog-post', 'Frontmatter, footnotes, 80-column wrap, and the ai-assisted footer.'],
+	['x-thread', '280 characters a post. Claim first, one idea per post.'],
+	['bluesky-post', '300 characters a post. Same rules as x-thread.'],
+	['fact-check', 'List every claim a reader could doubt and what would back it.'],
+	['cut-20', 'Mark what could go to make the draft a fifth shorter. Marks only.'],
+]
+const CTX = [
+	['now.md', 'What I’m focused on. Synced from blog-v2.'],
+	['projects.md', 'Names and one-liners for Aleph, Habagou, Lomme, pug-claw.'],
+	['Published posts', '18 posts in content/blog, so the editor can catch repeats.'],
+	['Glossary', 'Terms I use my way: gate, standard work, the line.'],
+]
+const POSTS = [
+	'Inspection at the end of the line is how you ship defects politely.',
+	'Agents made writing code cheap. Knowing it’s right is the scarce part now. Toyota had the same problem with cars and fixed it by building the checking into every station, not by adding inspectors at the end. I’ve been rebuilding my setup around that, and little of it is about prompts.',
+	'The template is the standardized work. The agent is the new hire.',
+	'I don’t review more code now. I review the gate.\n\nmattjmcnaughton.com/blog/what-software-can-learn-from-toyota',
+]
+const LIMIT = { x: 280, bsky: 300 }
+const PLAT = { x: 'X', bsky: 'Bluesky' }
+const FOOTER = '_This post was edited with an AI editor. Attributing when AI is part of the brainstorming or writing process and tagging those posts w/ `ai-assisted`._'
+const FM = () => `<b>---</b>\ntitle: <b>"${DRAFT.title}"</b>\ndate: <b>"2026-11-29T12:00:00"</b>\ndescription: <b>"${DRAFT.desc}"</b>\ntags: <b>["essays", <em>"ai-assisted"</em>]</b>\n<b>---</b>\n\nInspection at the end of the line is how you ship\ndefects politely. Toyota figured that out decades ago\nand moved the checking into every station.\n\n…\n\n<em>_This post was edited with an AI editor. Attributing\nwhen AI is part of the brainstorming or writing process\nand tagging those posts w/ \`ai-assisted\`._</em>`
+const firstOver = () => S.posts.findIndex((_, i) => S.posts[i].length > LIMIT[S.plat])
+const anchor = (j) => DRAFT.p.flat().find((s) => s.n === j).t
+const pOf = (j) => DRAFT.p.findIndex((p) => !p.h && p.some((s) => s.n === j))
+// Fallback height for browsers without field-sizing: content.
+const rowsFor = (p) => p.split('\n').reduce((n, l) => n + Math.max(1, Math.ceil(l.length / (S.dev === 'desk' ? 56 : 32))), 0)
+
+// Direction B, Walk: talking is the main input, and the editor shows one stop at a time.
+const HINTS = {
+	ideas: 'Try: tap the orange mic in the dock. You do not pick an idea first. The app files what you said.',
+	idea: 'Try: tap the mic, wait a few seconds, then stop. A new stop joins the trail and the summary cards change. Then build an outline.',
+	write: 'Try: click a paragraph and type. Only the paragraph you are in is lit.',
+	edit: 'Try: decide each stop. Ask for a rewrite on the first to see marked AI text, and use your own line on the third. The pass moves on by itself.',
+	tune: 'Try: switch rules on and off. Each card has a mic, because here you add a rule by saying it.',
+	publish: 'Try: switch between Blog post and Short post, change the platform, and trim the long post until it fits.',
+}
+const NAV = [['ideas', 'bulb', 'Ideas'], ['write', 'pen', 'Drafts'], ['tune', 'tune', 'Editor'], ['publish', 'send', 'Publish']]
+const isOn = (k) => S.screen === k || (k === 'ideas' && S.screen === 'idea') || (k === 'write' && S.screen === 'edit')
+const dk = ([k, i, l]) => `<button class="d${isOn(k) ? ' on' : ''}" data-a="go:${k}">${ic(i, 20)}${l}</button>`
+const dock = () => `<nav class="dock">${NAV.slice(0, 2).map(dk).join('')}<button class="mic" data-a="rec:start" aria-label="Dictate">${ic('mic', 28)}</button>${NAV.slice(2).map(dk).join('')}</nav>`
+const recFull = () => {
+	const proc = S.rec.st === 'proc'
+	return `<div class="recf"><div class="recc"><div class="lab" style="justify-content:center">${proc ? `Filing under “${IDEAS[0].t}”` : 'Listening'}</div><div class="tm" data-live="t">${clock(S.rec.t)}</div><div class="wave${proc ? ' off' : ''}">${'<i></i>'.repeat(24)}</div><p data-live="w">${recWords()}</p><div><button class="stopb" data-a="rec:stop" aria-label="Stop">${ic('stop', 30)}</button></div><small>The screen stays on while you talk. You sort nothing now.</small></div></div>`
+}
+const LVL = { Seed: 1, Growing: 2, 'Ready to outline': 3 }
+const recap = () => (S.added ? SUM.recapNew : SUM.recap)
+const ideas = () => `<h1>Ideas</h1><p class="sub">Tap the mic from any screen. What you say is filed under the idea it matches.</p>
+	<div class="card ap"><div class="lab">Pick up where you left off</div><p class="big">${recap()}</p><div class="acts"><button class="btn" data-a="rec:start">${ic('mic')}Keep talking</button><button class="btn gh" data-a="go:idea">Open the idea</button></div></div>
+	<div style="margin-top:22px">${IDEAS.map((x, i) => `<button class="row" data-a="go:idea"><div class="mt">${[1, 2, 3].map((n) => `<i${n <= LVL[x.stage] ? ' class="f"' : ''}></i>`).join('')}</div><div class="gr"><b>${x.t}</b><span>${x.stage}, ${x.n + (S.added && !i ? 1 : 0)} session${x.n > 1 ? 's' : ''}, last ${S.added && !i ? 'today' : x.last}</span></div>${ic('right')}</button>`).join('')}</div>`
+const ideaPage = () => `<button class="back" data-a="go:ideas">${ic('left')}Ideas</button><h1>${IDEAS[0].t}</h1>
+	${S.toast ? `<div class="toast" style="margin-top:14px"><span>Filed under this idea. The summary changed in four places.</span><button data-a="toast" aria-label="Dismiss">${ic('x', 16)}</button></div>` : ''}
+	<div class="g2" style="margin-top:18px"><div class="stack">
+		<div class="card ap"><div class="lab">Where you left off</div><p class="big">${recap()}</p><div class="acts"><button class="btn" data-a="rec:start">${ic('mic')}Keep talking</button><button class="btn mint" data-a="outline:open">${ic('list')}Build an outline</button></div></div>
+		<div class="card"><div class="lab">Core claim</div><p class="big">${SUM.claim}</p></div>
+		<div class="card"><div class="lab">Examples</div>${SUM.ex.map((e) => `<p class="li">${md(e)}</p>`).join('')}${S.added ? `<p class="li new">${SUM.exNew}<span class="tg">new today</span></p>` : ''}</div>
+		<div class="card"><div class="lab">Open questions</div>${SUM.q.map((q, i) => `<p class="li${S.added && !i ? ' done' : ''}">${q}${S.added && !i ? '<span class="tg">answered today</span>' : ''}</p>`).join('')}</div>
+		<div class="card"><div class="lab">In your words</div>${SUM.quotes.map(([q, d]) => `<p class="q">${q}</p>`).join('')}${S.added ? `<p class="q new">${SUM.quoteNew[0]}</p>` : ''}</div>
+	</div><div><div class="lab">The trail so far</div><div class="lk">${ic('lock', 14)}Transcripts stay exactly as you said them.</div>
+		<div class="trail">${sessions().map((s, i) => [s, i]).reverse().map(([s, i]) => `<button class="st${s.k === 'voice' ? ' v' : ''}${S.open === i ? ' open' : ''}${i === 3 && S.just === 'added' ? ' new' : ''}" data-a="sess:${i}"><b>${s.d}</b><span>${s.where}, ${s.len}</span><p>${s.t}</p></button>`).join('')}</div></div></div>`
+const outline = () => `<button class="back" data-a="outline:close">${ic('left')}${IDEAS[0].t}</button><h1>Outline</h1><p class="sub">Every line is a sentence you said or typed. Tap to drop one.</p>
+	${OUT.map(([sec, t, d], i) => `${!i || OUT[i - 1][0] !== sec ? `<div class="lab" style="margin-top:16px">${sec}</div>` : ''}<button class="or${S.picked[i] ? ' on' : ''}" data-a="pick:${i}"><i class="cb">${S.picked[i] ? ic('check', 15) : ''}</i><span>${t}</span><small>${d}</small></button>`).join('')}
+	<div class="acts"><button class="btn" data-a="go:write">${ic('pen')}Start a draft with these ${picked().length} sentences</button></div>`
+
+const top = () => `<div class="top"><button data-a="go:idea" aria-label="Close draft">${ic('x', 18)}</button>${S.dev === 'desk' ? `<span>${DRAFT.title}</span>` : ''}<span class="sp"></span>${S.screen === 'edit' ? `<span>${openNotes().length} to go${aiCount() ? ', 1 AI sentence' : ''}</span>` : ''}<span class="tgl"><button class="${S.screen === 'write' ? 'on' : ''}" data-a="mode:write">Write</button><button class="${S.screen === 'edit' ? 'on' : ''}" data-a="mode:edit">Edit</button></span></div>`
+const room = () => `<div class="scroll room" data-sc="room"><div class="wrap narrow"><h1>${DRAFT.title}</h1>${DRAFT.p.map((p, i) => (p.h ? `<h2>${p.h}</h2>` : `<p contenteditable="true" spellcheck="false"${i === 2 ? ' class="cur"' : ''}>${segs(p, false)}</p>`)).join('')}</div></div><div class="foot">${words()} words, saved</div>`
+const ed = (i) => {
+	const n = NOTES[i], offer = n.act === 'rewrite' && S.ai === 'offer'
+	const acts = offer
+		? `<button class="btn sky" data-a="ai:keep">Keep, marked as AI</button><button class="btn gh" data-a="ai:discard">Discard</button>`
+		: `${n.act === 'useline' ? `<button class="btn mint" data-a="useline:${i}">Use my line</button>` : ''}${n.act === 'rewrite' ? `<button class="btn gh" data-a="rewrite:${i}">Ask for a rewrite</button>` : ''}<button class="btn${n.act ? ' gh' : ''}" data-a="dismiss:${i}">${n.k === 'keep' ? 'Got it' : n.k === 'said' ? 'Keep mine as is' : 'I’ll fix it myself'}</button>`
+	return `<div class="ed k-${n.k}"><div class="kl"><i class="kd"></i>${n.l}</div><p>${n.t}</p>${n.q ? `<blockquote>“${n.q}”</blockquote>` : ''}${offer ? `<div class="aib"><u>AI-written, on request</u>${AI_TEXT}</div>` : ''}<div class="acts fill">${acts}</div></div>`
+}
+const pass = () => {
+	const o = openNotes(), i = o.includes(S.sel) ? S.sel : o[0]
+	if (i !== undefined) S.sel = i
+	const queue = S.dev === 'desk' ? `<div class="qu" data-sc="qu"><div class="lab" style="padding:4px 10px 8px">Pass with blog-post and ${S.rules.filter(Boolean).length} rules</div>${NOTES.map((n, j) => `<button class="qi k-${n.k}${j === i ? ' on' : ''}${S.notes[j] !== 'open' ? ' dn' : ''}" ${S.notes[j] === 'open' ? `data-a="sel:${j}"` : 'disabled'}><i class="kd"></i><span><b>${n.l}</b>${anchor(j)}</span></button>`).join('')}</div>` : ''
+	const body = i === undefined
+		? `<div class="ed k-said"><div class="kl">${ic('check')}Pass complete</div><p>The editor changed nothing in your text${aiCount() ? ' except the one sentence you asked for, and that one is still marked' : ''}.</p><div class="acts"><button class="btn" data-a="mode:write">Back to writing</button><button class="btn gh" data-a="go:publish">Publish</button></div></div>`
+		: `<div class="prog">${NOTES.map((_, j) => `<i class="${S.notes[j] !== 'open' ? 'd' : j === i ? 'c' : ''}"></i>`).join('')}<span style="margin-left:6px">Stop ${i + 1} of ${NOTES.length}</span></div><p class="ctx">${segs(DRAFT.p[pOf(i)], true)}</p>${ed(i)}<div class="pn"><button data-a="step:-1" aria-label="Previous stop">${ic('left')}</button><button data-a="step:1" aria-label="Next stop">${ic('right')}</button><span>${S.dev === 'desk' ? 'j and k step too' : 'Skip for now'}</span></div>`
+	return `<div class="pass">${queue}<div class="stop" data-sc="stop"><div class="in">${body}</div></div></div>`
+}
+
+const vb = (l) => `<button class="vb" aria-label="${l}">${ic('mic')}</button>`
+const TC = {
+	rules: () => `<div class="card"><div class="ph"><span>Rules</span><small>${S.rules.filter(Boolean).length} on</small>${vb('Say a rule')}</div>${RULES.map((r, i) => `<button class="rl${S.rules[i] ? '' : ' off'}" data-a="rule:${i}"><span>${r}</span>${i < 2 ? `<i class="lkd">${ic('lock', 14)}</i>` : '<i class="sw"></i>'}</button>`).join('')}</div>`,
+	samples: () => `<div class="card"><div class="ph"><span>Samples</span><small>Writing you like</small>${vb('Name a sample')}</div>${SAMPLES.map(([t, s, w]) => `<div class="it"><b>${t}</b><span>${w}</span></div>`).join('')}</div>`,
+	skills: () => `<div class="card"><div class="ph"><span>Skills</span><small>Loaded on request</small>${vb('Describe a skill')}</div>${SKILLS.map(([n, d]) => `<div class="it"><b class="mono">${n}</b><span>${d}</span></div>`).join('')}</div>`,
+	context: () => `<div class="card"><div class="ph"><span>Context</span><small>Read before every pass</small>${vb('Add context')}</div>${CTX.map(([n, d]) => `<div class="it"><b>${n}</b><span>${d}</span></div>`).join('')}</div>`,
+}
+const tune = () => `<h1>Editor</h1><p class="sub">What your editor reads before every pass. Tap a mic and say one to add it.</p>${S.dev === 'desk'
+	? `<div class="g22">${Object.values(TC).map((f) => f()).join('')}</div>`
+	: `<div class="chips">${Object.keys(TC).map((t) => `<button class="chip${S.tab === t ? ' on' : ''}" data-a="tab:${t}">${t[0].toUpperCase() + t.slice(1)}</button>`).join('')}</div>${TC[S.tab]()}`}`
+
+const pub = () => {
+	const fo = firstOver()
+	const blog = () => `<div class="g2"><div><div class="path">blog-v2/content/blog/${DRAFT.slug}.md</div><pre class="src">${FM()}</pre></div><div>
+		${[['pr', 'Open a pull request', 'On mattjmcnaughton/blog-v2'], ['commit', 'Commit to main', 'Fly deploys on push']].map(([k, a, b]) => `<button class="opt${S.via === k ? ' on' : ''}" data-a="via:${k}">${ic(k === 'pr' ? 'pr' : 'check', 18)}<span><b>${a}</b>${b}</span></button>`).join('')}
+		<div class="chk">${[['Frontmatter matches the other 18 posts'], ['Wrapped at 80 columns'], [`ai-assisted tag and footer added: editor used, ${aiCount()} AI-written sentences`], ['blog-v2 asks for <code>just generate-embeddings</code> when posts change', 1]].map(([t, w]) => `<div class="ck${w ? ' warn' : ''}">${ic(w ? 'note' : 'check', 14)}<span>${t}</span></div>`).join('')}</div>
+		${S.published ? `<div class="ok">${S.via === 'pr' ? 'Pull request opened on blog-v2.' : 'Committed to main on blog-v2.'}</div>` : `<button class="btn" data-a="publish">${ic(S.via === 'pr' ? 'pr' : 'send')}${S.via === 'pr' ? 'Open pull request' : 'Commit to main'}</button>`}</div></div>`
+	const short = () => `<div class="g2"><div><div class="th">${S.posts.map((p, i) => `<div class="po"><textarea data-post="${i}" rows="${rowsFor(p)}" aria-label="Post ${i + 1}">${p}</textarea><span class="ct${over(i) > 0 ? ' over' : ''}" data-count="${i}">${p.length} / ${LIMIT[S.plat]}</span></div>`).join('')}</div></div><div>
+		<span class="tgl" style="margin-bottom:14px">${Object.keys(PLAT).map((p) => `<button class="${S.plat === p ? 'on' : ''}" data-a="plat:${p}">${PLAT[p]}</button>`).join('')}</span>
+		<p style="margin:0 0 14px;color:var(--t2)">Thread of ${S.posts.length} on ${PLAT[S.plat]}. ${fo >= 0 ? `Post ${fo + 1} is ${over(fo)} over the ${LIMIT[S.plat]}-character limit.` : 'Every post fits.'} Three of these lines came from your dictation.</p>
+		${S.published ? `<div class="ok">Posted to ${PLAT[S.plat]}.</div>` : `<button class="btn" data-a="publish"${fo >= 0 ? ' disabled style="opacity:.4"' : ''}>${ic('send')}Post thread to ${PLAT[S.plat]}</button>`}</div></div>`
+	return `<h1>Publish</h1><div class="chips">${[['blog', 'Blog post'], ['short', 'Short post']].map(([k, l]) => `<button class="chip${S.kind === k ? ' on' : ''}" data-a="kind:${k}">${l}</button>`).join('')}</div>${S.kind === 'blog' ? blog() : short()}`
+}
+
+function VIEW() {
+	const lock = S.screen === 'write' || S.screen === 'edit'
+	const page = (h, narrow) => `<div class="scroll" data-sc="${S.screen}${S.outline ? 'o' : ''}"><div class="wrap${narrow ? ' narrow' : ''}">${h}</div></div>`
+	let m
+	if (S.screen === 'ideas') m = page(ideas(), 1)
+	else if (S.screen === 'idea') m = S.outline ? page(outline(), 1) : page(ideaPage())
+	else if (S.screen === 'write') m = top() + room()
+	else if (S.screen === 'edit') m = top() + pass()
+	else if (S.screen === 'tune') m = page(tune())
+	else m = page(pub())
+	return `<div class="B">${m}</div>${lock ? '' : dock()}${S.rec ? recFull() : ''}`
+}
+
+// Shared mock shell: one state object, re-rendered on every change. Each direction defines VIEW(S).
+const $ = (s) => document.querySelector(s)
+const stage = $('#stage')
+const P = {
+	mic: '<path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/>',
+	stop: '<rect width="12" height="12" x="6" y="6" rx="2" fill="currentColor"/>',
+	check: '<path d="M20 6 9 17l-5-5"/>',
+	x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+	left: '<path d="m15 18-6-6 6-6"/>',
+	right: '<path d="m9 18 6-6-6-6"/>',
+	plus: '<path d="M5 12h14"/><path d="M12 5v14"/>',
+	lock: '<rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+	file: '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/>',
+	folder: '<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.7-.9L9.6 3.9A2 2 0 0 0 7.9 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>',
+	pr: '<circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M13 6h3a2 2 0 0 1 2 2v7"/><path d="M6 9v12"/>',
+	pen: '<path d="M12 20h9"/><path d="M16.4 3.6a2 2 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
+	note: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
+	bulb: '<path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/>',
+	tune: '<path d="M4 7h16"/><path d="M4 17h16"/><circle cx="9" cy="7" r="2.5" fill="currentColor"/><circle cx="15" cy="17" r="2.5" fill="currentColor"/>',
+	send: '<path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/>',
+	list: '<path d="M8 6h13"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M3 6h.01"/><path d="M3 12h.01"/><path d="M3 18h.01"/>',
+	key: '<path d="M4 6h16v12H4z"/><path d="M8 10h.01"/><path d="M12 10h.01"/><path d="M16 10h.01"/><path d="M8 14h8"/>',
+}
+const ic = (n, s = 16) => `<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n]}</svg>`
+const md = (s) => s.replace(/`([^`]+)`/g, '<code>$1</code>')
+const fresh = () => ({
+	screen: 'edit', rec: null, added: false, toast: false, outline: false, picked: OUT.map((_, i) => i !== 5),
+	open: null, sel: 0, notes: NOTES.map(() => 'open'), ai: null, tab: 'rules', rules: RULES.map(() => true),
+	kind: 'blog', plat: 'x', via: 'pr', published: false, posts: POSTS.slice(), just: '', dev: 'desk',
+})
+let S = fresh()
+const SIZE = { desk: [1080, 680], phone: [390, 760] }
+function fit() {
+	const [w, h] = SIZE[S.dev]
+	const k = Math.min(1, ($('#fit').clientWidth - 2) / w)
+	stage.style.cssText = `width:${w}px;height:${h}px;transform:scale(${k})`
+	$('#fit').style.height = Math.ceil(h * k) + 2 + 'px'
+}
+new ResizeObserver(fit).observe($('#fit'))
+
+// Derived facts the directions read.
+const sessions = () => (S.added ? [...SESS, NEW] : SESS)
+const openNotes = () => S.notes.map((s, i) => (s === 'open' ? i : -1)).filter((i) => i >= 0)
+const aiCount = () => (S.ai === 'kept' ? 1 : 0)
+const words = () => DRAFT.p.reduce((n, p) => n + (p.h ? 2 : p.map((s) => (s.t || s) + (s.rest || '')).join('').split(/\s+/).length), 0)
+const picked = () => OUT.filter((_, i) => S.picked[i])
+const over = (i) => S.posts[i].length - LIMIT[S.plat]
+const recWords = () => NEW.t.split(' ').slice(0, S.rec ? S.rec.n : 0).join(' ')
+const clock = (t) => `0:${String(t).padStart(2, '0')}`
+
+// Inline HTML for one draft paragraph. In edit mode, open notes mark their anchor text.
+function segs(p, edit) {
+	return p.map((s) => {
+		if (typeof s === 'string') return s
+		const st = S.notes[s.n]
+		if (s.n === 0 && S.ai) return `${S.ai === 'offer' ? `<del>${s.t}${s.rest}</del> ` : ''}<ins class="ai">${AI_TEXT}<b>AI</b></ins>`
+		if (s.n === 2 && st === 'used') return `<span class="said">${SAID}</span>`
+		const body = edit && st === 'open' ? `<mark class="an k-${NOTES[s.n].k}${S.sel === s.n ? ' on' : ''}" data-a="sel:${s.n}">${s.t}<sup>${s.n + 1}</sup></mark>` : s.t
+		return body + (s.rest || '')
+	}).join('')
+}
+const draftHTML = (edit) => DRAFT.p.map((p) => (p.h ? `<h2>${p.h}</h2>` : `<p>${segs(p, edit)}</p>`)).join('')
+
+function render() {
+	const keep = {}
+	stage.querySelectorAll('[data-sc]').forEach((e) => (keep[e.dataset.sc] = e.scrollTop))
+	const f = document.activeElement?.dataset?.a
+	stage.className = `${S.dev} s-${S.screen}${S.just ? ' just-' + S.just : ''}`
+	stage.innerHTML = VIEW(S)
+	stage.querySelectorAll('[data-sc]').forEach((e) => keep[e.dataset.sc] && (e.scrollTop = keep[e.dataset.sc]))
+	if (f) stage.querySelector(`[data-a="${f}"]`)?.focus({ preventScroll: true })
+	$('#hint').textContent = HINTS[S.screen]
+	S.just = ''
+	fit()
+}
+function seg(id, v) {
+	const b = $(`#${id} [data-value="${v}"]`)
+	if (b && b.getAttribute('aria-selected') !== 'true') b.click()
+}
+function go(v) {
+	if (S.screen !== v) S.just = 'nav'
+	S.screen = v
+	S.outline = false
+	seg('scr', v)
+}
+let tick
+function recStart() {
+	if (S.rec) return
+	S.rec = { n: 0, t: 0, st: 'on' }
+	let i = 0
+	tick = setInterval(() => {
+		const total = NEW.t.split(' ').length
+		if (S.rec.n < total) S.rec.n++
+		if (++i % 6 === 0) S.rec.t++
+		stage.querySelectorAll('[data-live=w]').forEach((e) => (e.textContent = recWords()))
+		stage.querySelectorAll('[data-live=t]').forEach((e) => (e.textContent = clock(S.rec.t)))
+	}, 170)
+}
+function recStop() {
+	if (!S.rec || S.rec.st !== 'on') return
+	clearInterval(tick)
+	S.rec.st = 'proc'
+	setTimeout(() => {
+		S.rec = null
+		S.added = S.toast = true
+		S.just = 'added'
+		go('idea')
+		render()
+	}, 900)
+}
+const ACT = {
+	go, mode: go,
+	open(v) { const [sc, t] = v.split('.'); go(sc); if (t) S.tab = t },
+	rec: (v) => (v === 'start' ? recStart() : recStop()),
+	outline: (v) => (S.outline = v === 'open'),
+	pick: (i) => (S.picked[i] = !S.picked[i]),
+	sess: (i) => (S.open = S.open === +i ? null : +i),
+	toast: () => (S.toast = false),
+	sel: (i) => (S.sel = +i),
+	step(d) {
+		const o = openNotes()
+		if (o.length) S.sel = o[(o.indexOf(S.sel) + +d + o.length) % o.length]
+	},
+	dismiss(i) {
+		S.notes[i] = 'done'
+		if (+i === 0 && S.ai === 'offer') S.ai = null
+		const o = openNotes()
+		S.sel = o.find((n) => n > i) ?? o[0] ?? -1
+	},
+	useline(i) {
+		S.notes[i] = 'used'
+		const o = openNotes()
+		S.sel = o.find((n) => n > i) ?? o[0] ?? -1
+	},
+	rewrite: () => (S.ai = 'offer'),
+	ai(v) {
+		S.ai = v === 'keep' ? 'kept' : null
+		if (v === 'keep') ACT.dismiss(0)
+	},
+	tab: (v) => (S.tab = v),
+	rule: (i) => i > 1 && (S.rules[i] = !S.rules[i]),
+	kind: (v) => { S.kind = v; S.published = false },
+	plat: (v) => (S.plat = v),
+	via: (v) => (S.via = v),
+	publish: () => (S.published = true),
+}
+stage.addEventListener('click', (e) => {
+	const t = e.target.closest('[data-a]')
+	if (!t) return
+	const [a, v] = t.dataset.a.split(':')
+	ACT[a]?.(v)
+	render()
+})
+stage.addEventListener('input', (e) => {
+	const i = e.target.dataset.post
+	if (i === undefined) return
+	const before = firstOver()
+	S.posts[i] = e.target.value
+	if (firstOver() !== before) {
+		// The limit state changed, so the summary and the Post button change too.
+		const pos = e.target.selectionStart
+		render()
+		const t = stage.querySelector(`[data-post="${i}"]`)
+		t.focus({ preventScroll: true })
+		t.setSelectionRange(pos, pos)
+		return
+	}
+	const c = stage.querySelector(`[data-count="${i}"]`)
+	c.textContent = `${S.posts[i].length} / ${LIMIT[S.plat]}`
+	c.classList.toggle('over', over(i) > 0)
+})
+stage.addEventListener('keydown', (e) => {
+	if (S.screen !== 'edit' || e.target.closest('[contenteditable],textarea,input')) return
+	if (e.key === 'j' || e.key === 'ArrowDown') ACT.step(1)
+	else if (e.key === 'k' || e.key === 'ArrowUp') ACT.step(-1)
+	else return
+	e.preventDefault()
+	render()
+})
+$('#scr').addEventListener('change', (e) => {
+	if (S.screen === e.detail.value) return
+	S.just = 'nav'
+	S.screen = e.detail.value
+	S.outline = false
+	render()
+})
+$('#dev').addEventListener('change', (e) => {
+	S.dev = e.detail.value
+	render()
+})
+$('#reset').addEventListener('click', () => {
+	clearInterval(tick)
+	const { dev, screen } = S
+	S = { ...fresh(), dev, screen }
+	render()
+})
+if (matchMedia('(max-width: 600px)').matches) {
+	S.dev = 'phone'
+	seg('dev', 'phone')
+}
+render()
+
+}
+</script>
+</body>
