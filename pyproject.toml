@@ -20,6 +20,9 @@ dependencies = [
     "sqlalchemy[asyncio]>=2.0",
     "alembic>=1.13",
     "asyncpg>=0.29",
+    "authlib>=1.7",
+    "httpx>=0.28",
+    "certifi>=2026.11.20",
 ]
 
 [project.urls]
@@ -35,6 +38,15 @@ dev = [
     "ruff>=0.8",
     "ty>=0.0.12,<0.1",
 ]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/detto"]
+# Ship only the built SPA from the frontend, never its sources or node_modules.
+exclude = ["src/detto/web/frontend/**", "**/node_modules/**", "**/*.tsbuildinfo"]
+
+[tool.hatch.build]
+artifacts = ["src/detto/web/frontend/dist/**"]
+exclude = ["**/node_modules/**", "**/*.tsbuildinfo"]
 
 [tool.ruff]
 target-version = "py312"

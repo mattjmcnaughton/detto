@@ -96,6 +96,25 @@ gate-expensive: gate test-integration test-e2e
 # Everything including external
 gate-external: gate-expensive test-external
 
+# Install backend and frontend dependencies
+bootstrap: bootstrap-be bootstrap-fe
+
+# Install backend dependencies
+bootstrap-be:
+    uv sync --dev
+
+# Install frontend dependencies
+bootstrap-fe:
+    cd {{fe_dir}} && pnpm install
+
+# Migrate the database in DATABASE_URL to the latest schema
+migrate:
+    uv run alembic upgrade head
+
+# Render the PWA icons from public/icons/icon.svg
+icons:
+    node scripts/render_icons.mjs
+
 # Start backend dev server
 dev-be:
     uv run uvicorn detto.app:app --reload

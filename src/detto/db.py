@@ -6,7 +6,8 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 
 from detto.config import settings
 
-engine = create_async_engine(settings.database_url)
+# hide_parameters keeps note text out of SQL error messages and logs.
+engine = create_async_engine(settings.database_url, hide_parameters=True)
 async_session = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
 
 

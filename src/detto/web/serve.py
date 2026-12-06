@@ -3,9 +3,46 @@
 from pathlib import Path
 
 from fastapi import FastAPI
-from fastapi.staticfiles import StaticFiles
+from starlette.exceptions import HTTPException
+from starlette.responses import Response
+from starlette.staticfiles import StaticFiles
+from starlette.types import Scope
 
 FRONTEND_DIST = Path(__file__).parent / "frontend" / "dist"
+
+# Path prefixes the backend owns (after accanto). A miss under one of these must
+# stay a JSON 404, never fall back to the SPA shell as 200 + HTML.
+BACKEND_PREFIXES = frozenset(
+    {".well-known", "api", "docs", "healthz", "openapi.json", "readyz"}
+)
+
+
+class SPAStaticFiles(StaticFiles):
+    """Serve client-side routes while preserving API and missing-asset errors."""
+
+    async def get_response(self, path: str, scope: Scope) -> Response:
+        try:
+            return await super().get_response(path, scope)
+        except HTTPException as exc:
+            if exc.status_code != 404 or not _is_spa_navigation(path, scope):
+                raise
+            return await super().get_response("index.html", scope)
+
+
+def _is_spa_navigation(path: str, scope: Scope) -> bool:
+    """Whether a miss on ``path`` should render the SPA shell.
+
+    Deliberately narrow: only a document request for a route the client router
+    could own. Everything else keeps the 404 it earned.
+    """
+    if scope.get("method") not in ("GET", "HEAD"):
+        return False
+    if path.split("/", 1)[0] in BACKEND_PREFIXES:
+        return False
+    # A missing *file* is a real 404. Falling back would answer a stale bundle
+    # reference with `200` + HTML, turning an obvious failed request into a
+    # blank page and a console parse error.
+    return "." not in path.rsplit("/", 1)[-1]
 
 
 def mount_frontend(app: FastAPI) -> None:
@@ -16,5 +53,7 @@ def mount_frontend(app: FastAPI) -> None:
     """
     if FRONTEND_DIST.is_dir():
         app.mount(
-            "/", StaticFiles(directory=str(FRONTEND_DIST), html=True), name="frontend"
+            "/",
+            SPAStaticFiles(directory=str(FRONTEND_DIST), html=True),
+            name="frontend",
         )

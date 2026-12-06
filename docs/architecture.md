@@ -31,14 +31,32 @@ tests/
 ## Layering
 
 ```
-routers (HTTP endpoints, parse requests into DTOs)
-  -> controllers (orchestrate across services)
-    -> services (business logic, framework-agnostic)
-      -> repositories (data access, return SQLAlchemy models)
-        -> models (SQLAlchemy)
+routers (HTTP endpoints, parse requests into DTOs, the signed-in-user dependency)
+  -> services (business logic and queries, each scoped to one User)
+    -> models (SQLAlchemy)
 ```
 
-DTOs (Pydantic models) are used at the router and controller level for API I/O. They are always separate from database models.
+`controllers/` and `repositories/` are empty: add them when a service grows enough
+orchestration or shared queries to need them. DTOs (Pydantic models) are used at the
+router level for API I/O and are always separate from database models.
+
+## Data
+
+Postgres (Neon in production) is the source of truth. Every record a person writes
+has a `user_id`: Detto starts with one author but is built for several.
+
+| Table | Holds |
+| ----- | ----- |
+| `app_user` | One person, keyed by OIDC issuer and subject |
+| `browser_session`, `login_transaction` | Sign-in state, digests only |
+| `idea` | Something the author keeps coming back to; `summary_md` is Markdown |
+| `capture` | One typed or dictated note, Markdown, exactly as written; `idea_id` null means unfiled |
+
+Notes are shown as plain text, never rendered as HTML. When rendering Markdown is
+needed, it goes through one sanitizing renderer, as in aleph.
+
+Voice comes from the phone keyboard's dictation into the capture box, as in accanto.
+Detto does not record or store audio.
 
 ## Frontend
 
