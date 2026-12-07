@@ -61,7 +61,9 @@ def clean_tables() -> Iterator[None]:
         async with db.engine.begin() as conn:
             await conn.execute(
                 text(
-                    "TRUNCATE capture, idea, browser_session, login_transaction,"
+                    "TRUNCATE editor_note, draft, editor_rule, editor_skill,"
+                    " writing_sample, editor_profile, capture, idea,"
+                    " browser_session, login_transaction,"
                     " app_user RESTART IDENTITY CASCADE"
                 )
             )
@@ -78,6 +80,7 @@ def settings() -> Settings:
         oidc_issuer=ISSUER,
         oidc_client_id="client",
         oidc_allowed_emails=[ALLOWED, "second@example.com"],
+        editor_model="stub",
     )
 
 

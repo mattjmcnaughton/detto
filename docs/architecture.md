@@ -51,12 +51,27 @@ has a `user_id`: Detto starts with one author but is built for several.
 | `browser_session`, `login_transaction` | Sign-in state, digests only |
 | `idea` | Something the author keeps coming back to; `summary_md` is Markdown |
 | `capture` | One typed or dictated note, Markdown, exactly as written; `idea_id` null means unfiled |
+| `draft` | Markdown body, provenance `spans` (typed, said, ai), `revision`, and `reviewed_at` for the attribution rule |
+| `editor_note` | A margin note: kind, text, text-quote anchor (quote, prefix, suffix), the author's line or a requested suggestion |
+| `editor_profile`, `editor_rule`, `writing_sample`, `editor_skill` | Tuning the editor; the two locked rules live in code |
 
 Notes are shown as plain text, never rendered as HTML. When rendering Markdown is
 needed, it goes through one sanitizing renderer, as in aleph.
 
 Voice comes from the phone keyboard's dictation into the capture box, as in accanto.
 Detto does not record or store audio.
+
+## The editor
+
+`agents/editor.py` holds two tool-less pydantic-ai agents with typed output and no
+bound model. The reviewer returns notes only (`kind`, `quote`, `text`, `your_line`):
+the schema has no field for replacement prose, so a review cannot rewrite the
+author. The rewriter runs only when the author asks on one note, and its text is
+stored as a suggestion until accepted, then marked `ai`. Notes anchor by text quote
+(`services/anchors.py`) and provenance is remapped on every save
+(`services/provenance.py`). `EDITOR_MODEL` picks an OpenRouter model, or `stub` for
+tests; requests go only to zero-data-retention endpoints. Draft text, notes, rules,
+samples and skills never reach logs; Detto exports no traces.
 
 ## Frontend
 

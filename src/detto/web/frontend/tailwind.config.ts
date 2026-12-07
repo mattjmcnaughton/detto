@@ -11,6 +11,9 @@ export default {
         page: "#fcfcfa",
         line: "#dce1da",
         pencil: { DEFAULT: "#2a56c6", wash: "#e6ecfa" },
+        // AI-written text and the author's own said words (Margin prototype).
+        ai: { DEFAULT: "#8b3d9e", wash: "#f6eaf9" },
+        said: { DEFAULT: "#1f6b4a", wash: "#e2f1e9" },
         muted: "#5f665f",
         faint: "#848a84",
       },

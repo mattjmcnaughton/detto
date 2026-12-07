@@ -7,7 +7,7 @@ from fastapi import FastAPI
 from detto.config import Settings, settings
 from detto.logging import configure_logging
 from detto.oidc import OIDCProvider
-from detto.routers import auth, health, ideas
+from detto.routers import auth, drafts, health, ideas
 from detto.web.serve import mount_frontend
 
 
@@ -40,6 +40,7 @@ def create_app(config: Settings = settings, oidc_provider=None) -> FastAPI:
     app.include_router(health.router)
     app.include_router(auth.router)
     app.include_router(ideas.router)
+    app.include_router(drafts.router)
 
     # Mount frontend static files (only serves if dist/ exists)
     mount_frontend(app)

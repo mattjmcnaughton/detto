@@ -10,11 +10,29 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as EditorRouteImport } from './routes/editor'
+import { Route as DraftsIndexRouteImport } from './routes/drafts.index'
+import { Route as DraftsDraftIdRouteImport } from './routes/drafts.$draftId'
 import { Route as IdeasIdeaIdRouteImport } from './routes/ideas.$ideaId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EditorRoute = EditorRouteImport.update({
+  id: '/editor',
+  path: '/editor',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DraftsIndexRoute = DraftsIndexRouteImport.update({
+  id: '/drafts/',
+  path: '/drafts/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DraftsDraftIdRoute = DraftsDraftIdRouteImport.update({
+  id: '/drafts/$draftId',
+  path: '/drafts/$draftId',
   getParentRoute: () => rootRouteImport,
 } as any)
 const IdeasIdeaIdRoute = IdeasIdeaIdRouteImport.update({
@@ -25,28 +43,47 @@ const IdeasIdeaIdRoute = IdeasIdeaIdRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/editor': typeof EditorRoute
+  '/drafts/$draftId': typeof DraftsDraftIdRoute
   '/ideas/$ideaId': typeof IdeasIdeaIdRoute
+  '/drafts/': typeof DraftsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/editor': typeof EditorRoute
+  '/drafts/$draftId': typeof DraftsDraftIdRoute
   '/ideas/$ideaId': typeof IdeasIdeaIdRoute
+  '/drafts': typeof DraftsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/editor': typeof EditorRoute
+  '/drafts/$draftId': typeof DraftsDraftIdRoute
   '/ideas/$ideaId': typeof IdeasIdeaIdRoute
+  '/drafts/': typeof DraftsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/ideas/$ideaId'
+  fullPaths:
+    '/' | '/editor' | '/drafts/$draftId' | '/ideas/$ideaId' | '/drafts/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/ideas/$ideaId'
-  id: '__root__' | '/' | '/ideas/$ideaId'
+  to: '/' | '/editor' | '/drafts/$draftId' | '/ideas/$ideaId' | '/drafts'
+  id:
+    | '__root__'
+    | '/'
+    | '/editor'
+    | '/drafts/$draftId'
+    | '/ideas/$ideaId'
+    | '/drafts/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  EditorRoute: typeof EditorRoute
+  DraftsDraftIdRoute: typeof DraftsDraftIdRoute
   IdeasIdeaIdRoute: typeof IdeasIdeaIdRoute
+  DraftsIndexRoute: typeof DraftsIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -56,6 +93,27 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/editor': {
+      id: '/editor'
+      path: '/editor'
+      fullPath: '/editor'
+      preLoaderRoute: typeof EditorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/drafts/': {
+      id: '/drafts/'
+      path: '/drafts'
+      fullPath: '/drafts/'
+      preLoaderRoute: typeof DraftsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/drafts/$draftId': {
+      id: '/drafts/$draftId'
+      path: '/drafts/$draftId'
+      fullPath: '/drafts/$draftId'
+      preLoaderRoute: typeof DraftsDraftIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/ideas/$ideaId': {
@@ -70,7 +128,10 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  EditorRoute: EditorRoute,
+  DraftsDraftIdRoute: DraftsDraftIdRoute,
   IdeasIdeaIdRoute: IdeasIdeaIdRoute,
+  DraftsIndexRoute: DraftsIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

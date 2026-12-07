@@ -88,3 +88,94 @@ export function dateTime(iso: string): string {
     minute: "2-digit",
   });
 }
+
+// Drafts and the editor --------------------------------------------------------
+
+export type Source = "typed" | "said" | "ai";
+export type Span = { start: number; end: number; source: Source };
+export type NoteKind = "flag" | "question" | "keep" | "your_words";
+export type EditorNote = {
+  id: string;
+  number: number;
+  kind: NoteKind;
+  text: string;
+  quote: string;
+  your_line: string | null;
+  suggestion: string | null;
+  /** Where the quote is in the current text; null once the author rewrote it. */
+  start: number | null;
+  end: number | null;
+};
+export type DraftSummary = {
+  id: string;
+  title: string;
+  idea_id: string | null;
+  words: number;
+  ai_chars: number;
+  reviewed: boolean;
+  updated_at: string;
+};
+export type Draft = DraftSummary & {
+  body_md: string;
+  spans: Span[];
+  revision: number;
+  notes: EditorNote[];
+};
+export type Rule = { id: string | null; text: string; enabled: boolean; locked: boolean };
+export type Sample = { id: string; title: string; body: string; why: string };
+export type Skill = { id: string; name: string; description: string; instructions: string };
+export type EditorSettings = {
+  available: boolean;
+  model: string;
+  instructions_md: string;
+  rules: Rule[];
+  samples: Sample[];
+  skills: Skill[];
+};
+
+const json = (method: string, body?: unknown): RequestInit => ({
+  method,
+  body: body === undefined ? undefined : JSON.stringify(body),
+});
+
+async function noContent(path: string, init: RequestInit): Promise<void> {
+  const headers = new Headers({ "x-csrf-token": csrfToken, "content-type": "application/json" });
+  const res = await fetch(`${API_BASE}${path}`, { ...init, headers, credentials: "same-origin" });
+  if (!res.ok) throw new ApiError(res.status, res.statusText);
+}
+
+export const drafts = {
+  list: () => apiFetch<{ drafts: DraftSummary[] }>("/api/drafts"),
+  get: (id: string) => apiFetch<Draft>(`/api/drafts/${id}`),
+  create: (body: { title: string; idea_id?: string }) =>
+    apiFetch<Draft>("/api/drafts", json("POST", body)),
+  save: (id: string, body: { title: string; body_md: string; revision: number }) =>
+    apiFetch<Draft>(`/api/drafts/${id}`, json("PUT", body)),
+  remove: (id: string) => noContent(`/api/drafts/${id}`, { method: "DELETE" }),
+  review: (id: string, revision: number, skill_id?: string) =>
+    apiFetch<Draft>(`/api/drafts/${id}/review`, json("POST", { revision, skill_id })),
+  rewrite: (id: string, noteId: string, revision: number) =>
+    apiFetch<Draft>(`/api/drafts/${id}/notes/${noteId}/rewrite`, json("POST", { revision })),
+  discard: (id: string, noteId: string) =>
+    apiFetch<Draft>(`/api/drafts/${id}/notes/${noteId}/rewrite`, json("DELETE")),
+  accept: (id: string, noteId: string, revision: number) =>
+    apiFetch<Draft>(`/api/drafts/${id}/notes/${noteId}/accept`, json("POST", { revision })),
+  dismiss: (id: string, noteId: string) =>
+    apiFetch<Draft>(`/api/drafts/${id}/notes/${noteId}/dismiss`, json("POST", {})),
+};
+
+export const editor = {
+  get: () => apiFetch<EditorSettings>("/api/editor"),
+  instructions: (instructions_md: string) =>
+    noContent("/api/editor/instructions", json("PUT", { instructions_md })),
+  addRule: (text: string) => apiFetch<Rule>("/api/editor/rules", json("POST", { text })),
+  setRule: (id: string, patch: { text?: string; enabled?: boolean }) =>
+    apiFetch<Rule>(`/api/editor/rules/${id}`, json("PATCH", patch)),
+  removeRule: (id: string) => noContent(`/api/editor/rules/${id}`, { method: "DELETE" }),
+  addSample: (body: { title: string; body: string; why: string }) =>
+    apiFetch<Sample>("/api/editor/samples", json("POST", body)),
+  removeSample: (id: string) => noContent(`/api/editor/samples/${id}`, { method: "DELETE" }),
+  addSkill: (body: { name: string; description: string; instructions: string }) =>
+    apiFetch<Skill>("/api/editor/skills", json("POST", body)),
+  removeSkill: (id: string) => noContent(`/api/editor/skills/${id}`, { method: "DELETE" }),
+};

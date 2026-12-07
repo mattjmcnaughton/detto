@@ -26,6 +26,13 @@ class Settings(BaseSettings):
     oidc_allowed_emails: list[str] = []
     session_hours: int = 24 * 30
 
+    # The editor (pydantic-ai on OpenRouter). One operator key: Detto has one
+    # author. EDITOR_MODEL=stub is a deterministic stand-in for tests and local
+    # work; it is refused on a public origin. Empty turns the editor off.
+    editor_model: str = ""
+    openrouter_api_key: SecretStr = SecretStr("")
+    editor_timeout: float = 120
+
     model_config = {"env_file": ".env", "env_file_encoding": "utf-8"}
 
     @property

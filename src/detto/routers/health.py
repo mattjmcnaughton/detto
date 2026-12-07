@@ -10,7 +10,7 @@ router = APIRouter(tags=["health"])
 
 # The Alembic revision this code expects. /readyz refuses any other, so a deploy
 # that is ahead of its migration never takes traffic it would mishandle.
-SCHEMA_REVISION = "0001"
+SCHEMA_REVISION = "0002"
 
 
 @router.get("/healthz")

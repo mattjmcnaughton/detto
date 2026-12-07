@@ -37,3 +37,29 @@ User's idea answers 404. A capture's `body_md` is stored exactly as written.
 | GET | `/api/captures/unfiled` | Captures not filed under any idea |
 | POST | `/api/captures` | Save a note: `{body_md, idea_id?}` or `{body_md, new_idea_title?}`; neither leaves it unfiled |
 | PATCH | `/api/captures/{id}` | File a capture: `{idea_id}`, `{new_idea_title}`, or `{}` to unfile it |
+
+## Drafts and the editor
+
+A draft's `spans` say where each character came from: `typed`, `said` (copied from
+the author's notes) or `ai` (editor text the author accepted). The server owns them:
+a save can only add typed text. Every change raises `revision`; a write against an
+older revision answers 409. The editor never changes a draft: a review returns
+notes, and only accepting a note puts text in.
+
+| Method | Path | Description |
+| ------ | ---- | ----------- |
+| GET | `/api/drafts` | Drafts, most recently edited first |
+| POST | `/api/drafts` | `{title, idea_id?, capture_ids?}`: blank, or started from an idea's notes as said text |
+| GET | `/api/drafts/{id}` | Body, spans, revision and open notes (`start`/`end` null once the quoted text is gone) |
+| PUT | `/api/drafts/{id}` | Save `{title, body_md, revision}` |
+| DELETE | `/api/drafts/{id}` | Delete a draft |
+| POST | `/api/drafts/{id}/review` | Run the editor `{revision, skill_id?}`; replaces the open notes; 503 when the editor is off |
+| POST | `/api/drafts/{id}/notes/{note}/rewrite` | Ask for a rewrite of the note's sentence; stored as a suggestion only |
+| DELETE | `/api/drafts/{id}/notes/{note}/rewrite` | Discard the suggestion |
+| POST | `/api/drafts/{id}/notes/{note}/accept` | Put the suggestion (as `ai`) or the author's own line (as `said`) into the draft |
+| POST | `/api/drafts/{id}/notes/{note}/dismiss` | Close a note |
+| GET | `/api/editor` | Guide, rules (the two locked rules first, `id` null), samples, skills, and whether the editor is available |
+| PUT | `/api/editor/instructions` | The author's guide (their AGENTS.md for the editor) |
+| POST, PATCH, DELETE | `/api/editor/rules[/{id}]` | Add, edit or switch off, remove a rule |
+| POST, DELETE | `/api/editor/samples[/{id}]` | Add or remove a writing sample |
+| POST, PUT, DELETE | `/api/editor/skills[/{id}]` | Add, edit or remove a skill |

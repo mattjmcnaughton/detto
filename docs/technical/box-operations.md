@@ -25,6 +25,10 @@ changes take effect on the next deploy.
 - Secrets: `DATABASE_URL` (the `detto_app` asyncpg URL with `?ssl=verify-full`),
   `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, `OIDC_ALLOWED_EMAILS` (a JSON list, such as
   `["me@example.com"]`), `BROWSER_CSRF_SECRET` (32+ random characters).
+- Editor: secret `OPENROUTER_API_KEY` and environment variable `EDITOR_MODEL`
+  (an OpenRouter model id, such as `anthropic/claude-sonnet-5.5`). Unset, the
+  editor answers 503 and the app otherwise works. `stub` is refused on the public
+  origin.
 - Environment variable: `OIDC_ISSUER`, exactly as the discovery document reports it,
   with the trailing `/`.
 - Set by Amp: `PORT` and `AMP_DEPLOYMENT_URL`, which becomes `BROWSER_ORIGIN`. A
