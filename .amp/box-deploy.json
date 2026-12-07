@@ -1,0 +1,10 @@
+{
+  "targets": {
+    "default": {
+      "on": "mattjmcnaughton/apps",
+      "name": "detto",
+      "branch": "main",
+      "domain": "detto.mattjmcnaughton.com"
+    }
+  }
+}
