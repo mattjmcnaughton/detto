@@ -20,3 +20,10 @@ def test_api_routes_need_a_session() -> None:
 def test_login_answers_503_until_sign_in_is_configured() -> None:
     client = TestClient(create_app(Settings()), follow_redirects=False)
     assert client.get("/api/auth/login").status_code == 503
+
+
+def test_the_allowlist_ignores_email_case_on_both_sides() -> None:
+    config = Settings(oidc_allowed_emails=[" Me@Example.com "])
+    assert config.email_allowed("me@EXAMPLE.com")
+    assert not config.email_allowed("you@example.com")
+    assert not config.email_allowed(None)

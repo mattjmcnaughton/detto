@@ -2,7 +2,7 @@
 
 from urllib.parse import urlsplit
 
-from pydantic import SecretStr
+from pydantic import SecretStr, field_validator
 from pydantic_settings import BaseSettings
 
 
@@ -34,6 +34,18 @@ class Settings(BaseSettings):
     editor_timeout: float = 120
 
     model_config = {"env_file": ".env", "env_file_encoding": "utf-8"}
+
+    @field_validator("oidc_allowed_emails")
+    @classmethod
+    def _normalize_emails(cls, emails: list[str]) -> list[str]:
+        return [email.strip().casefold() for email in emails if email.strip()]
+
+    def email_allowed(self, email: object) -> bool:
+        """Whether ``email`` is on the allowlist. Email case never matters."""
+        return (
+            isinstance(email, str)
+            and email.strip().casefold() in self.oidc_allowed_emails
+        )
 
     @property
     def is_production(self) -> bool:
