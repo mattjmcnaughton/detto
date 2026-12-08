@@ -72,7 +72,7 @@ def admitted(claims: dict, config: Settings) -> bool:
     return (
         claims.get("iss") == config.oidc_issuer
         and claims.get("email_verified") is True
-        and claims.get("email") in config.oidc_allowed_emails
+        and config.email_allowed(claims.get("email"))
     )
 
 
@@ -119,7 +119,7 @@ async def resolve_session(
                 BrowserSession.expires_at > datetime.now(UTC),
             )
         )
-    if user is None or user.email not in config.oidc_allowed_emails:
+    if user is None or not config.email_allowed(user.email):
         return None
     return user
 
